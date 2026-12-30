@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptKit — Workbench Analisis &amp; Optimasi Prompt AI</title>
+  <meta name="description" content="Alat lokal untuk menghitung token, estimasi biaya model AI, memeriksa kualitas prompt, membandingkan versi, dan mengemas konteks repository." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">PK</span>
+        <div>
+          <h1 class="brand-title">PromptKit</h1>
+          <p class="brand-subtitle">Workbench lokal untuk prompt &amp; context engineering</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Menu utama">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="analyze" id="tab-analyze">Analisis</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="diff" id="tab-diff">Bandingkan</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="pack" id="tab-pack">Context Packer</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="templates" id="tab-templates">Template</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: ANALISIS -->
+    <section class="panel active" id="panel-analyze" role="tabpanel" aria-labelledby="tab-analyze">
+      <div class="analyze-grid">
+        <div class="surface editor-column">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Prompt Editor</h2>
+              <p class="section-meta">Tempel prompt di sini — analisis berjalan lokal tanpa mengirim data ke server luar.</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn btn-ghost" id="btn-load-sample" type="button">Muat contoh</button>
+              <button class="btn btn-ghost" id="btn-clear-prompt" type="button">Bersihkan</button>
+            </div>
+          </div>
+
+          <textarea
+            id="prompt-input"
+            class="code-input"
+            spellcheck="false"
+            placeholder="Contoh: Kamu adalah Senior Software Engineer. Review kode di dalam <code> dan tampilkan hasil dalam format tabel Markdown..."
+          ></textarea>
+
+          <div class="editor-footer">
+            <label class="inline-field" for="output-tokens-input">
+              <span>Asumsi output</span>
+              <input id="output-tokens-input" type="number" min="0" max="100000" step="50" value="500" />
+              <span class="muted">token</span>
+            </label>
+            <div class="live-counts" id="live-counts">0 kata · 0 baris · 0 karakter</div>
+          </div>
+        </div>
+
+        <aside class="results-column">
+          <div class="surface score-card">
+            <div class="score-top">
+              <div>
+                <span class="label">Skor Kualitas</span>
+                <div class="score-row">
+                  <strong class="score-number" id="lint-score">—</strong>
+                  <span class="score-max">/100</span>
+                  <span class="grade-chip" id="lint-grade">—</span>
+                </div>
+              </div>
+              <div class="token-box">
+                <span class="label">Estimasi Token</span>
+                <strong class="token-number" id="token-count">0</strong>
+                <span class="token-range" id="token-range">rentang 0–0</span>
+              </div>
+            </div>
+
+            <div class="signals-grid" id="signals-grid">
+              <span class="signal" data-signal="has_role">Peran</span>
+              <span class="signal" data-signal="has_output_format">Format Output</span>
+              <span class="signal" data-signal="has_constraints">Batasan</span>
+              <span class="signal" data-signal="has_examples">Contoh</span>
+              <span class="signal" data-signal="has_delimiters">Delimiter</span>
+            </div>
+          </div>
+
+          <div class="surface issues-card">
+            <div class="section-head compact">
+              <h2 class="section-title">Temuan &amp; Saran</h2>
+              <span class="section-meta" id="issues-summary">Belum ada analisis</span>
+            </div>
+            <div id="issues-list" class="issues-list">
+              <p class="empty-note">Ketik atau muat contoh prompt untuk melihat saran perbaikan dan pemeriksaan keamanan.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="surface table-card">
+        <div class="section-head compact">
+          <div>
+            <h2 class="section-title">Perbandingan Biaya &amp; Context Window</h2>
+            <p class="section-meta">Referensi tarif indikatif USD per 1M token (input + asumsi output).</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Provider</th>
+                <th class="num">Biaya / Request</th>
+                <th class="num">Biaya / 1K Req</th>
+                <th class="num">Biaya / 100K Req</th>
+                <th class="num">Pemakaian Context</th>
+              </tr>
+            </thead>
+            <tbody id="models-tbody">
+              <tr><td colspan="6" class="empty-cell">Menunggu input prompt…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BANDINGKAN -->
+    <section class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff">
+      <div class="surface">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Bandingkan Dua Versi Prompt</h2>
+            <p class="section-meta">Ukur apakah revisi prompt benar-benar menaikkan kualitas dan tetap hemat token.</p>
+          </div>
+          <div class="head-actions">
+            <select id="diff-model-select" class="select-input" aria-label="Model referensi biaya"></select>
+            <button class="btn btn-primary" id="btn-run-diff" type="button">Bandingkan</button>
+          </div>
+        </div>
+
+        <div class="diff-editors">
+          <div>
+            <label class="field-label" for="diff-before">Versi 1 (Sebelum)</label>
+            <textarea id="diff-before" class="code-input small" spellcheck="false" placeholder="Tempel prompt lama..."></textarea>
+          </div>
+          <div>
+            <label class="field-label" for="diff-after">Versi 2 (Sesudah)</label>
+            <textarea id="diff-after" class="code-input small" spellcheck="false" placeholder="Tempel prompt hasil optimasi..."></textarea>
+          </div>
+        </div>
+
+        <div class="delta-strip" id="delta-strip">
+          <div class="delta-item">
+            <span class="label">Selisih Token</span>
+            <strong id="delta-tokens">—</strong>
+          </div>
+          <div class="delta-item">
+            <span class="label">Selisih Skor</span>
+            <strong id="delta-score">—</strong>
+          </div>
+          <div class="delta-item">
+            <span class="label">Selisih Biaya / Req</span>
+            <strong id="delta-cost">—</strong>
+          </div>
+        </div>
+
+        <div class="diff-output" id="diff-output">
+          <p class="empty-note">Klik “Bandingkan” untuk melihat perubahan baris dan selisih metrik.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONTEXT PACKER -->
+    <section class="panel" id="panel-pack" role="tabpanel" aria-labelledby="tab-pack">
+      <div class="surface">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Repo-to-Context Packer</h2>
+            <p class="section-meta">Kemas file proyek menjadi satu blok XML/Markdown siap tempel ke LLM sesuai anggaran token.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost" id="btn-copy-pack" type="button" disabled>Salin hasil</button>
+            <button class="btn btn-primary" id="btn-run-pack" type="button">Kemas Direktori</button>
+          </div>
+        </div>
+
+        <div class="pack-controls">
+          <label class="control-field wide">
+            <span>Path Direktori</span>
+            <input id="pack-dir" type="text" placeholder="(kosongkan untuk memakai direktori repo aktif)" />
+          </label>
+          <label class="control-field">
+            <span>Format</span>
+            <select id="pack-format" class="select-input">
+              <option value="xml">XML (&lt;repository&gt;)</option>
+              <option value="markdown">Markdown</option>
+            </select>
+          </label>
+          <label class="control-field">
+            <span>Batas Token</span>
+            <input id="pack-max-tokens" type="number" min="500" max="500000" step="500" value="32000" />
+          </label>
+          <label class="control-field">
+            <span>Filter Ekstensi</span>
+            <input id="pack-exts" type="text" placeholder=".py,.js,.md" />
+          </label>
+        </div>
+
+        <div id="pack-status" class="pack-status">Siap mengemas repository lokal.</div>
+        <textarea id="pack-output" class="code-input pack-result" readonly placeholder="Hasil context packing akan muncul di sini..."></textarea>
+      </div>
+    </section>
+
+    <!-- TAB 4: TEMPLATE -->
+    <section class="panel" id="panel-templates" role="tabpanel" aria-labelledby="tab-templates">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Pustaka Template Prompt</h2>
+          <p class="section-meta">Template terstruktur dengan peran, batasan, delimiter, dan format output yang jelas.</p>
+        </div>
+      </div>
+      <div id="templates-grid" class="templates-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>PromptKit berjalan 100% lokal dengan Python standard library — tanpa API key wajib dan tanpa pelacakan.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
