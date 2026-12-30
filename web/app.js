@@ -169,6 +169,30 @@ def add(a, b):
   $("prompt-input").addEventListener("input", scheduleAnalyze);
   $("output-tokens-input").addEventListener("input", scheduleAnalyze);
 
+  $("btn-optimize-prompt").addEventListener("click", async () => {
+    const text = $("prompt-input").value;
+    if (!text.trim()) {
+      showToast("Isi prompt terlebih dahulu");
+      return;
+    }
+    try {
+      const outputTokens = Math.max(0, Number($("output-tokens-input").value) || 500);
+      const data = await apiPost("/api/optimize", { text, output_tokens: outputTokens });
+      if (!data.changes.length) {
+        showToast("Prompt sudah terstruktur dengan baik");
+        return;
+      }
+      $("diff-before").value = data.original;
+      $("diff-after").value = data.optimized;
+      $("prompt-input").value = data.optimized;
+      await runAnalyze();
+      const scoreDelta = data.comparison.delta.score;
+      showToast(`Dioptimalkan (${data.changes.length} perbaikan, skor ${scoreDelta >= 0 ? "+" : ""}${scoreDelta})`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
   $("btn-load-sample").addEventListener("click", () => {
     $("prompt-input").value = SAMPLE_V2;
     runAnalyze();

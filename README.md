@@ -48,11 +48,19 @@ python3 -m promptkit diff examples/prompt_v1.txt examples/prompt_v2.txt
 # 5. Kemas isi repository menjadi konteks prompt XML / Markdown
 python3 -m promptkit pack . --format markdown --max-tokens 16000 --ext .py,.md -o context.md
 
-# 6. Lihat atau cetak template prompt siap pakai
+# 6. Optimalkan prompt mentah secara lokal (termasuk redaksi secret & skor sebelum/sesudah)
+python3 -m promptkit optimize examples/prompt_v1.txt
+
+# 7. Jalankan suite evaluasi prompt (mode local / ollama / openai)
+python3 -m promptkit eval examples/eval_suite.json --provider local
+# python3 -m promptkit eval examples/eval_suite.json --provider ollama --model llama3.2
+# OPENAI_API_KEY=... python3 -m promptkit eval examples/eval_suite.json --provider openai --model gpt-4o-mini
+
+# 8. Lihat atau cetak template prompt siap pakai
 python3 -m promptkit templates
 python3 -m promptkit templates code-review
 
-# 7. Jalankan Workbench Web UI lokal
+# 9. Jalankan Workbench Web UI lokal
 python3 -m promptkit serve --port 8765
 ```
 

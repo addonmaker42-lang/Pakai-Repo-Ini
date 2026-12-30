@@ -10,8 +10,10 @@ import unittest
 from pathlib import Path
 
 from promptkit.diff import diff_prompts
+from promptkit.evaluator import load_eval_suite, run_eval_suite
 from promptkit.linter import lint_prompt
 from promptkit.models import estimate_all_models, get_model
+from promptkit.optimizer import optimize_prompt
 from promptkit.packer import pack_directory
 from promptkit.templates import get_template, list_templates
 from promptkit.tokenizer import analyze_text_stats, estimate_tokens
@@ -138,6 +140,30 @@ class CliTests(unittest.TestCase):
         self.assertIn("stats", data)
         self.assertIn("lint", data)
         self.assertGreaterEqual(data["lint"]["score"], 80)
+
+
+class OptimizerAndEvalTests(unittest.TestCase):
+    def test_optimizer_improves_score_and_redacts_secret(self) -> None:
+        raw = "Tolong jelaskan kode ini dll. api_key=sk-1234567890abcdefghijklmn"
+        res = optimize_prompt(raw)
+        self.assertGreater(res["comparison"]["delta"]["score"], 0)
+        self.assertIn("<SECRET_REDACTED>", res["optimized"])
+        self.assertNotIn("sk-1234567890abcdefghijklmn", res["optimized"])
+        self.assertGreaterEqual(len(res["changes"]), 3)
+
+    def test_eval_suite_local_and_custom_runner(self) -> None:
+        repo_root = Path(__file__).resolve().parent.parent
+        suite = load_eval_suite(repo_root / "examples" / "eval_suite.json")
+        report = run_eval_suite(suite, provider="local")
+        self.assertEqual(report["failed"], 0)
+        self.assertEqual(report["pass_rate"], 100.0)
+
+        failing = run_eval_suite(
+            suite,
+            provider="local",
+            custom_runner=lambda _prompt, _case: "bukan json",
+        )
+        self.assertGreater(failing["failed"], 0)
 
 
 if __name__ == "__main__":

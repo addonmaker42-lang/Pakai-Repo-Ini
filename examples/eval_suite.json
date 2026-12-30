@@ -1,0 +1,32 @@
+{
+  "name": "demo-ringkasan-json",
+  "prompt": "Kamu adalah sistem ekstraksi informasi.\nTugas: ubah teks di dalam <text> menjadi JSON valid dengan key 'judul' dan 'poin'.\nAturan: jangan mengarang fakta.\n<text>\n{{input}}\n</text>",
+  "cases": [
+    {
+      "name": "ekstraksi-catatan-rilis",
+      "vars": {
+        "input": "PromptKit v1.1 menambah optimizer lokal dan runner evaluasi."
+      },
+      "sample_output": "{\"judul\":\"Rilis PromptKit v1.1\",\"poin\":[\"Optimizer lokal\",\"Runner evaluasi\"]}",
+      "assert": {
+        "json_valid": true,
+        "contains": ["PromptKit", "Optimizer"],
+        "not_contains": ["API key"],
+        "max_tokens": 80,
+        "lint_min_score": 75
+      }
+    },
+    {
+      "name": "cek-format-ringkas",
+      "vars": {
+        "input": "Tim QA menyetujui rilis hari Jumat."
+      },
+      "sample_output": "{\"judul\":\"Persetujuan Rilis\",\"poin\":[\"Disetujui Tim QA\",\"Target hari Jumat\"]}",
+      "assert": {
+        "json_valid": true,
+        "regex": ["\"judul\"", "\"poin\""],
+        "lint_min_score": 75
+      }
+    }
+  ]
+}

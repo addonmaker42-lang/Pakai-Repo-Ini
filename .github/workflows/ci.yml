@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Lint optimized example prompt
+        run: python3 -m promptkit lint examples/prompt_v2.txt --min-score 80
+
+      - name: Run sample prompt eval suite (local mode)
+        run: python3 -m promptkit eval examples/eval_suite.json --provider local

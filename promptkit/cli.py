@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from .diff import diff_prompts
+from .evaluator import load_eval_suite, run_eval_suite
 from .linter import lint_prompt
 from .models import estimate_all_models
+from .optimizer import optimize_prompt
 from .packer import pack_directory
 from .server import serve_workbench
 from .templates import get_template, list_templates
@@ -127,6 +129,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_tpl.add_argument("id", nargs="?", help="ID template untuk mencetak isinya.")
     p_tpl.add_argument("--json", action="store_true", help="Tampilkan daftar dalam format JSON.")
 
+    p_opt = sub.add_parser("optimize", help="Optimalkan prompt mentah secara lokal & lihat perbandingan skor.")
+    p_opt.add_argument("file", nargs="?", default="-", help="Path file prompt (atau '-' untuk stdin).")
+    p_opt.add_argument("--role", default="asisten AI profesional yang teliti dan objektif", help="Peran default.")
+    p_opt.add_argument("--format", default="Markdown terstruktur dengan ringkasan singkat dan poin-poin jelas", help="Format output default.")
+    p_opt.add_argument("--json", action="store_true", help="Tampilkan hasil dalam format JSON.")
+
+    p_eval = sub.add_parser("eval", help="Jalankan suite evaluasi prompt dari file JSON.")
+    p_eval.add_argument("suite", help="Path file JSON eval suite.")
+    p_eval.add_argument("--provider", choices=["local", "ollama", "openai"], default="local", help="Mode runner.")
+    p_eval.add_argument("--model", default="gpt-4o-mini", help="Nama model untuk provider ollama/openai.")
+    p_eval.add_argument("--base-url", default=None, help="Base URL kustom (opsional).")
+    p_eval.add_argument("--json", action="store_true", help="Tampilkan laporan dalam format JSON.")
+
     p_serve = sub.add_parser("serve", help="Jalankan PromptKit Workbench web UI secara lokal.")
     p_serve.add_argument("--host", default="127.0.0.1", help="Host binding (default: 127.0.0.1).")
     p_serve.add_argument("--port", type=int, default=8765, help="Port server (default: 8765).")
@@ -202,6 +217,51 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for tpl in templates:
             print(f"- {tpl['id']:<16} [{tpl['category']}] {tpl['title']}: {tpl['description']}")
         return 0
+
+    if args.command == "optimize":
+        text = _read_input(args.file)
+        result = optimize_prompt(text, role=args.role, output_format=args.format)
+        if args.json:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        cmp = result["comparison"]
+        print(
+            f"Skor: {cmp['before']['lint']['score']} -> {cmp['after']['lint']['score']} "
+            f"({cmp['delta']['score']:+d}) | "
+            f"Token: {cmp['before']['stats']['tokens']} -> {cmp['after']['stats']['tokens']}"
+        )
+        if result["changes"]:
+            print("\nPerubahan yang dilakukan:")
+            for item in result["changes"]:
+                print(f"  - {item}")
+        print("\n--- PROMPT HASIL OPTIMASI ---")
+        print(result["optimized"])
+        return 0
+
+    if args.command == "eval":
+        suite = load_eval_suite(args.suite)
+        report = run_eval_suite(
+            suite,
+            provider=args.provider,
+            model=args.model,
+            base_url=args.base_url,
+        )
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            print(
+                f"Eval Suite: {report['suite']} | Provider: {report['provider']} ({report['model']})\n"
+                f"Hasil: {report['passed']}/{report['total']} lulus ({report['pass_rate']}%)"
+            )
+            for case in report["cases"]:
+                mark = "PASS" if case["passed"] else "FAIL"
+                print(f"  [{mark}] {case['name']}")
+                if case["error"]:
+                    print(f"         Error: {case['error']}")
+                for chk in case["checks"]:
+                    if not chk["passed"]:
+                        print(f"         Gagal cek {chk['type']}: expected={chk['expected']!r}")
+        return 0 if report["failed"] == 0 else 1
 
     if args.command == "serve":
         serve_workbench(host=args.host, port=args.port, repo_dir=args.repo)

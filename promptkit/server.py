@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from .diff import diff_prompts
 from .linter import lint_prompt
 from .models import MODEL_CATALOG, estimate_all_models
+from .optimizer import optimize_prompt
 from .packer import pack_directory
 from .templates import list_templates
 from .tokenizer import analyze_text_stats
@@ -100,6 +101,13 @@ def _make_handler(default_repo_dir: Path):
                 model_id = str(body.get("model", "gpt-4o"))
                 output_tokens = max(0, int(body.get("output_tokens", 500) or 0))
                 result = diff_prompts(before, after, model_id=model_id, output_tokens=output_tokens)
+                self._send_json(result)
+                return
+
+            if path == "/api/optimize":
+                text = str(body.get("text", ""))
+                output_tokens = max(0, int(body.get("output_tokens", 500) or 0))
+                result = optimize_prompt(text, output_tokens=output_tokens)
                 self._send_json(result)
                 return
 
